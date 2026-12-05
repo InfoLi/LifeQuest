@@ -14,13 +14,11 @@ LifeQuest 是一个用中文界面的单人习惯养成 PWA，主题取材自《
 - **攻略浮游城** · 打卡带动角色成长，挑战百层领主，解锁主线、异闻支线与二周目。
 - **收集与奖励** · 开秘匣、收集和装备不同稀有度的战利品、解锁功勋，把游戏货币换成自己设定的现实奖励。
 
-<p>
-  <img src="docs/preview/img/03-home.webp" alt="主页与浮游城攻略进度" width="210">
-  <img src="docs/preview/img/07-quests.webp" alt="委托列表与日常打卡" width="210">
-  <img src="docs/preview/img/16-bag.webp" alt="行囊与装备收藏" width="210">
-</p>
+### 1 分钟玩法演示
 
-上图为早期版本界面。想看打卡、战斗和开匣演出，可以下载 [1 分钟玩法演示](docs/preview/video/promo-60s.mp4)。
+https://github.com/user-attachments/assets/554e3c6d-79be-4da6-9c45-a2740f783797
+
+[查看原版 MP4](docs/preview/video/promo-60s.mp4)
 
 前端用 Vue 3 + Vite，后端用 FastAPI + SQLite。Docker 会构建前端并把整套应用打进一个容器，主机只需 Git 和 Docker Compose。部署助手和应用是两回事，运行应用时可以把 `LQ_LLM_*` 全部留空。
 
