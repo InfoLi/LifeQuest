@@ -197,6 +197,8 @@ sudo docker image prune -f --filter label=app=lifequest     # 只清理 LifeQues
 
 如果新包里的 `.env.example` 新增了配置项，对照着把新增的项补进 `.env`。
 
+新版本第一次启动时会自动升级数据库结构（例如 1.0.3 给打卡记录加了一列），不需要手动操作。万一启动失败，用第 1 步的快照回退，并把 `docker compose logs --tail 100` 的输出发给主人。
+
 ## 10. 常见问题
 
 | 现象 | 原因与处理 |

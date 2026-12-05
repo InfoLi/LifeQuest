@@ -1,4 +1,4 @@
-"""Game engine: quest completion, undo and daily settlement.
+"""Game engine: quest completion, undo, backfill (补签) and daily settlement.
 
 Every function takes the game day explicitly (`today`), so the rules can be tested
 without touching the clock. The caller commits the session.
@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from ..models import CheckIn, DayRecord, Goal, Item, Pack, Player
+from ..models import CheckIn, DayRecord, Event, Goal, Item, Pack, Player
 from . import achievements, assets, content, easter_eggs, festivals, items, packs, rules, sidequests, story
 from .common import add_event, bump, stat_max, unlock_title
 
@@ -207,17 +207,24 @@ def start_new_cycle(db: Session, player: Player, today: date) -> list[dict]:
 
 
 def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "", rng=random,
-             now: datetime | None = None) -> list[dict]:
+             now: datetime | None = None, *, day: date | None = None) -> list[dict]:
+    """Complete a quest. `day` is the day it counts for: today, or yesterday for a backfill (补签).
+
+    Rewards and battle progress land now; the check-in record, festival buffs and the full clear
+    belong to `day`. Use backfill_check_in() for yesterday: it checks the rules and re-settles the day.
+    """
+    day = day or today
+    backfill = day != today
     if goal.archived_day is not None:
         raise GameError("该委托已归档")
     if goal.kind == "todo" and goal.done:
         raise GameError("该支线委托已达成")
-    if checkin_for(db, goal.id, today) is not None:
-        raise GameError("今日已达成该委托")
+    if checkin_for(db, goal.id, day) is not None:
+        raise GameError("昨天已有这项委托的记录" if backfill else "今日已达成该委托")
 
     before_chapters = story.unlocked_keys(player)
     bonus = items.current_bonuses(db)
-    fbuff = festivals.active_buffs(today)
+    fbuff = festivals.active_buffs(day)
     weapon = active_weapon(db, player)
     effects: list[dict] = []
     counters: dict[str, int] = {}  # stats counters bumped by this check-in, taken back on undo
@@ -234,15 +241,16 @@ def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "
     old_tier = rules.skill_tier(goal.proficiency)
     goal.proficiency += prof
     new_tier = rules.skill_tier(goal.proficiency)
-    goal.last_done_day = today if goal.last_done_day is None else max(goal.last_done_day, today)
+    goal.last_done_day = day if goal.last_done_day is None else max(goal.last_done_day, day)
     if goal.kind == "todo":
         goal.done = True
     field = ATTR_FIELDS[goal.attribute]
     setattr(player, field, getattr(player, field) + attr)
     player.coins += coins
 
-    ci = CheckIn(goal_id=goal.id, day=today, note=note.strip()[:500], exp=exp, prof=prof, attr=attr, coins=coins,
-                 packs=[], floor_at=player.floor)
+    ci = CheckIn(goal_id=goal.id, day=day, note=note.strip()[:500], exp=exp, prof=prof, attr=attr, coins=coins,
+                 packs=[], floor_at=player.floor, backfill=backfill)
+    done_label = f"补签【{goal.name}】（{day.month}月{day.day}日）" if backfill else f"达成【{goal.name}】"
     effects.append({"type": "exp", "amount": exp, "bonus": exp - base_exp})
     effects.append({"type": "coins", "amount": coins})
     heal_cap = rules.CHECKIN_HP + fbuff["heal_bonus"]
@@ -259,7 +267,7 @@ def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "
     if awaiting_ex:
         add_event(
             db, today, "checkin",
-            f"在红玉宫之巅巡礼修行，达成【{goal.name}】（可随时开启新艾恩葛朗特 EX 二周目）",
+            f"在红玉宫之巅巡礼修行，{done_label}（可随时开启新艾恩葛朗特 EX 二周目）",
             {"goal_id": goal.id, "exp": exp},
         )
     elif player.boss_hp is None:
@@ -270,7 +278,7 @@ def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "
         effects.append({"type": "explore", "amount": ci.exploration, "total": player.exploration, "floor": player.floor})
         add_event(
             db, today, "checkin",
-            f"达成【{goal.name}】，第 {player.floor} 层迷宫探索度 +{ci.exploration:g}%（{player.exploration:g}%）",
+            f"{done_label}，第 {player.floor} 层迷宫探索度 +{ci.exploration:g}%（{player.exploration:g}%）",
             {"goal_id": goal.id, "exp": exp},
         )
         if player.exploration >= 100:
@@ -317,13 +325,13 @@ def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "
         if starburst:
             add_event(
                 db, today, "attack",
-                f"达成【{goal.name}】，双剑解放！对【{boss['name']}】发动十六连击【星爆气流斩】，造成 {dmg} 点毁灭伤害！",
+                f"{done_label}，双剑解放！对【{boss['name']}】发动十六连击【星爆气流斩】，造成 {dmg} 点毁灭伤害！",
                 {"goal_id": goal.id, "damage": dmg, "crit": True, "starburst": True},
             )
         else:
             add_event(
                 db, today, "attack",
-                f"达成【{goal.name}】，对【{boss['name']}】发动剑技【{move}】，{'会心一击！' if crit else ''}造成 {dmg} 点伤害",
+                f"{done_label}，对【{boss['name']}】发动剑技【{move}】，{'会心一击！' if crit else ''}造成 {dmg} 点伤害",
                 {"goal_id": goal.id, "damage": dmg, "crit": crit},
             )
         if player.boss_hp <= 0:
@@ -365,19 +373,24 @@ def check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "
     full_cleared_now = False
     if goal.kind in DAILY_KINDS:
         db.flush()
-        full_cleared_now = _check_full_clear(db, player, today, effects, bonus)
+        full_cleared_now = _check_full_clear(db, player, day, effects, bonus, backfill)
+    if backfill:
+        db.flush()
+        _resettle_backfilled_day(db, player, day, today, bonus, effects, full_cleared_now)
 
     db.flush()
     sq_gains = sidequests.on_checkin(player, attribute=goal.attribute, full_clear_now=full_cleared_now)
-    fest_gains = festivals.on_checkin(player, today)
-    counters.update(easter_eggs.check_on_checkin(db, player, goal, today, effects, now=now))
+    fest_gains = festivals.on_checkin(player, day)
+    counters.update(easter_eggs.check_on_checkin(db, player, goal, day, effects, now=now))
 
     # Remember what this check-in added, so undo can take it back. Side-quest progress earned by the
     # day's full clear is kept apart: it goes away when the full clear does, whichever quest is undone.
-    log = _undo_log(player, today)
-    log["ci"][str(goal.id)] = {"sq": [g for g in sq_gains if not g[3]], "fest": fest_gains, "counters": counters}
-    log["fc"].extend(g for g in sq_gains if g[3])
-    _save_undo_log(player, log)
+    # A backfill cannot be undone, and must not touch today's log.
+    if not backfill:
+        log = _undo_log(player, today)
+        log["ci"][str(goal.id)] = {"sq": [g for g in sq_gains if not g[3]], "fest": fest_gains, "counters": counters}
+        log["fc"].extend(g for g in sq_gains if g[3])
+        _save_undo_log(player, log)
 
     new_chapters = story.unlocked_keys(player) - before_chapters
     for ch in story.CHAPTERS:
@@ -463,7 +476,9 @@ def _defeat_boss(db: Session, player: Player, today: date, effects: list) -> Non
     gain_exp(db, player, bonus, today, effects)
 
 
-def _check_full_clear(db: Session, player: Player, today: date, effects: list, bonus: dict) -> bool:
+def _check_full_clear(db: Session, player: Player, today: date, effects: list, bonus: dict,
+                      backfill: bool = False) -> bool:
+    """Grant the full-clear reward for `today` (yesterday when backfilling) once every daily is done."""
     rec = day_record(db, today)
     if rec.full_clear:
         return False
@@ -480,12 +495,138 @@ def _check_full_clear(db: Session, player: Player, today: date, effects: list, b
     rec.bonus_coins = round(rules.FULL_CLEAR_COINS * (1 + bonus["coin_pct"] / 100))
     player.hp += rec.bonus_hp
     player.coins += rec.bonus_coins
-    effects.append({"type": "fullclear", "exp": rec.bonus_exp, "hp": rec.bonus_hp, "coins": rec.bonus_coins})
+    effects.append({"type": "fullclear", "exp": rec.bonus_exp, "hp": rec.bonus_hp, "coins": rec.bonus_coins,
+                    "backfill": backfill})
+    when = f"补签后，{today.month}月{today.day}日" if backfill else "今日"
     add_event(db, today, "fullclear",
-              f"今日日常委托全数肃清！全清褒奖 EXP +{rec.bonus_exp}，HP +{rec.bonus_hp}，柯尔 +{rec.bonus_coins}")
-    rec.pack_id = _grant_pack(db, player, "fullclear", today, "当日全清", effects).id
+              f"{when}日常委托全数肃清！全清褒奖 EXP +{rec.bonus_exp}，HP +{rec.bonus_hp}，柯尔 +{rec.bonus_coins}")
+    source = f"{today.month}月{today.day}日全清（补签）" if backfill else "当日全清"
+    rec.pack_id = _grant_pack(db, player, "fullclear", today, source, effects).id
     gain_exp(db, player, rec.bonus_exp, today, effects)
     return True
+
+
+# --------------------------------------------------------------------------- backfill (补签)
+
+
+def backfill_check_in(db: Session, player: Player, goal: Goal, today: date, note: str = "", rng=random) -> list[dict]:
+    """Make up yesterday's check-in for a quest that was done but not ticked (补签).
+
+    Only yesterday, only daily / avoid / weekly quests, no limit on how often. Yesterday has already
+    been settled, so it is settled again: see _resettle_backfilled_day. A backfill cannot be undone.
+    """
+    day = today - timedelta(days=1)
+    if goal.kind == "todo":
+        raise GameError("支线委托不需要补签，今天直接达成即可")
+    if goal.archived_day is not None:
+        raise GameError("该委托已归档")
+    if day < player.created_day:
+        raise GameError("角色是今天创建的，没有可以补签的日子")
+    if goal.created_day > day:
+        raise GameError("这项委托是今天才接取的，不需要补签")
+    if checkin_for(db, goal.id, day) is not None:
+        raise GameError("昨天已有这项委托的记录")
+    _restore_decay(db, goal, day, today)
+    return check_in(db, player, goal, today, note, rng, now=None, day=day)
+
+
+def backfill_candidates(db: Session, player: Player, today: date) -> list[Goal]:
+    """Quests that can still be backfilled for yesterday, in board order."""
+    day = today - timedelta(days=1)
+    if day < player.created_day:
+        return []
+    done = set(db.scalars(select(CheckIn.goal_id).where(CheckIn.day == day)))
+    goals = db.scalars(select(Goal).where(Goal.archived_day.is_(None), Goal.kind != "todo")).all()
+    return [g for g in goals if g.created_day <= day and g.id not in done]
+
+
+def _restore_decay(db: Session, goal: Goal, d: date, today: date) -> None:
+    """Give back the proficiency that settling day d took from this quest for being idle too long."""
+    limit = rules.DECAY_AFTER_DAYS.get(goal.kind)
+    if limit is None or not is_active_on(goal, d, strict=True):
+        return
+    prev = db.scalar(select(func.max(CheckIn.day)).where(CheckIn.goal_id == goal.id, CheckIn.day < d))
+    if (d - (prev or goal.created_day)).days < limit:
+        return
+    # Decay stops at 0, so it surely took the full amount only if something was left afterwards.
+    ci_today = checkin_for(db, goal.id, today)
+    if goal.proficiency - (ci_today.prof if ci_today else 0) > 0:
+        goal.proficiency = min(rules.PROF_MAX, goal.proficiency + rules.DECAY_PER_DAY)
+
+
+def _streak_before(db: Session, player: Player, d: date) -> int:
+    """The full-clear streak as settlement had counted it up to the day before d.
+
+    Mirrors _settle_day: a full clear adds one, a day with dailies but no full clear breaks the
+    streak, a day without dailies leaves it, and a fall resets it.
+    """
+    fall_days = set(db.scalars(select(Event.day).where(Event.kind == "death")))
+    n, x = 0, d - timedelta(days=1)
+    while x >= player.created_day:
+        rec = db.get(DayRecord, x)
+        if rec is None or not rec.settled or x in fall_days:
+            break
+        if rec.full_clear:
+            n += 1
+        elif rec.active:
+            break
+        x -= timedelta(days=1)
+    return n
+
+
+def _resettle_backfilled_day(db: Session, player: Player, d: date, today: date, bonus: dict, effects: list,
+                             full_cleared: bool) -> None:
+    """Settle day d (yesterday) again now that a quest has been backfilled for it.
+
+    HP lost to the miss is refunded and an unneeded guard crystal comes back. If the backfill made
+    the day a full clear, the streak and the revive quest pick up from where they stood before d.
+    A fall (HP reached 0) that day stands: the HP and the streak it reset are left as they are.
+    """
+    rec = db.get(DayRecord, d)
+    if rec is None or not rec.settled:
+        return
+    fell = db.scalar(select(Event.id).where(Event.kind == "death", Event.day == d).limit(1)) is not None
+    # The original settlement notice for d (re-settlement notes are logged as "settle" too, marked backfill_day).
+    settled = db.scalars(select(Event).where(Event.kind == "settle", Event.day == d).order_by(Event.id.desc()))
+    was = next((e.data for e in settled if e.data and "backfill_day" not in e.data), None) or {}
+    _goals, _done, _counted, missed, _short, loss = _day_penalty(db, player, d, bonus)
+    rec.missed = len(missed)
+    notes = []
+
+    if not fell:
+        if was.get("guarded") and loss == 0 and player.guard_week == week_start(d):
+            player.guard_week = None
+            notes.append("本周抵消损伤的机会已返还")
+        spared = d < player.created_day + timedelta(days=rules.GRACE_DAYS)
+        new_loss = 0 if spared or was.get("guarded") else loss
+        refund = max(0, rec.hp_loss - new_loss)
+        if refund:
+            rec.hp_loss -= refund
+            healed = max(0, min(refund, max_hp(bonus) - player.hp))
+            player.hp += healed
+            if healed:
+                effects.append({"type": "hp", "amount": healed})
+            notes.append(f"退回漏签扣除的 HP {refund}")
+
+    if full_cleared:
+        if d.weekday() == 6:
+            week = [db.get(DayRecord, d - timedelta(days=i)) for i in range(7)]
+            if all(r is not None and r.full_clear for r in week):
+                bump(player, "perfect_weeks")
+        if not fell:
+            before = _streak_before(db, player, d)
+            player.clear_streak = before + 1
+            player.best_clear_streak = max(player.best_clear_streak, player.clear_streak)
+            notes.append(f"连续全清接续为 {player.clear_streak} 天")
+            if player.revive_quest >= 0:
+                # The revive quest started at the fall that also reset the streak, so both count the same days.
+                player.revive_quest = before + 1
+                if player.revive_quest >= rules.REVIVE_QUEST_DAYS:
+                    _complete_revive(db, player, d, bonus, effects)
+
+    if notes:
+        add_event(db, today, "settle", f"{d.month}月{d.day}日战况重新结算：" + "，".join(notes),
+                  {"backfill_day": d.isoformat(), "hp_loss": rec.hp_loss, "missed": rec.missed})
 
 
 def undo_check_in(db: Session, player: Player, goal: Goal, today: date) -> None:
@@ -570,10 +711,11 @@ def settle(db: Session, player: Player, today: date) -> None:
     achievements.evaluate(db, player, today)
 
 
-def _settle_day(db: Session, player: Player, d: date, died: bool, bonus: dict) -> bool:
-    rec = day_record(db, d)
-    if rec.settled:
-        return died
+def _day_penalty(db: Session, player: Player, d: date, bonus: dict):
+    """What day d's check-ins add up to at settlement, and the HP that costs before protections.
+
+    Returns (goals, done_ids, counted, missed, weekly_short, loss).
+    """
     preset = rules.DIFFICULTY_PRESETS.get(player.difficulty, rules.DIFFICULTY_PRESETS["standard"])
     miss_hp = max(1, preset["miss_hp"] - int(bonus["miss_reduce"]))
     goals = db.scalars(select(Goal).where(Goal.kind != "todo")).all()
@@ -594,7 +736,26 @@ def _settle_day(db: Session, player: Player, d: date, died: bool, bonus: dict) -
             if short:
                 weekly_short.append((g, short))
                 loss += short * miss_hp
-    loss = min(loss, preset["daily_cap"])
+    return goals, done_ids, counted, missed, weekly_short, min(loss, preset["daily_cap"])
+
+
+def _complete_revive(db: Session, player: Player, d: date, bonus: dict, effects: list | None = None) -> None:
+    player.revive_quest = -1
+    player.hp = max_hp(bonus)
+    bump(player, "revives")
+    add_event(
+        db, d, "revive",
+        f"复归试炼达成！连续 {rules.REVIVE_QUEST_DAYS} 天全清，HP 完全恢复，获得 {rules.REVIVE_BONUS_EXP} EXP",
+        notice=True,
+    )
+    gain_exp(db, player, rules.REVIVE_BONUS_EXP, d, effects)
+
+
+def _settle_day(db: Session, player: Player, d: date, died: bool, bonus: dict) -> bool:
+    rec = day_record(db, d)
+    if rec.settled:
+        return died
+    goals, done_ids, counted, missed, weekly_short, loss = _day_penalty(db, player, d, bonus)
 
     # Frontline adaptation period: misses are reported but cost no HP.
     spared = 0
@@ -622,15 +783,7 @@ def _settle_day(db: Session, player: Player, d: date, died: bool, bonus: dict) -
         if rec.full_clear:
             player.revive_quest += 1
             if player.revive_quest >= rules.REVIVE_QUEST_DAYS:
-                player.revive_quest = -1
-                player.hp = max_hp(bonus)
-                bump(player, "revives")
-                add_event(
-                    db, d, "revive",
-                    f"复归试炼达成！连续 {rules.REVIVE_QUEST_DAYS} 天全清，HP 完全恢复，获得 {rules.REVIVE_BONUS_EXP} EXP",
-                    notice=True,
-                )
-                gain_exp(db, player, rules.REVIVE_BONUS_EXP, d)
+                _complete_revive(db, player, d, bonus)
         elif counted:
             player.revive_quest = 0
 

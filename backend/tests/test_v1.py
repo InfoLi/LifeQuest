@@ -192,7 +192,7 @@ def test_v1_api_endpoints_and_export(tmp_path, monkeypatch):
 
         # Export JSON backup
         exp = c.get("/api/export").json()
-        assert exp["version"] == "1.0.2" and exp["player"]["name"] == "Kirito"
+        assert exp["version"] == "1.0.3" and exp["player"]["name"] == "Kirito"
 
 
 def test_all_asset_paths_exist():

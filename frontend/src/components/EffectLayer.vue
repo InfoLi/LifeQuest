@@ -102,7 +102,7 @@ const CARDS = {
   levelup: (e) => ({ tag: 'LEVEL UP', title: `Lv.${e.level}`, sub: '等级突破', theme: 'gold', icon: 'up' }),
   fullclear: (e) => ({
     tag: 'ALL CLEAR',
-    title: '今日全清',
+    title: e.backfill ? '昨日全清' : '今日全清',
     sub: [`EXP +${e.exp}`, e.hp ? `HP +${e.hp}` : '', e.coins ? `柯尔 +${e.coins}` : ''].filter(Boolean).join('　'),
     theme: 'gold',
     icon: 'star',

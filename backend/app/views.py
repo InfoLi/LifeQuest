@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from .game import achievements, assets, content, easter_eggs, festivals, items, packs, rules, sidequests, story
-from .game.engine import DAILY_KINDS, active_weapon, checkin_for, is_active_on, max_hp, week_count
+from .game.engine import DAILY_KINDS, active_weapon, backfill_candidates, checkin_for, is_active_on, max_hp, week_count
 from .models import CheckIn, DayRecord, Event, Goal, Item, Player, Title, iso_utc
 
 KIND_ORDER = {"daily": 0, "avoid": 1, "weekly": 2, "todo": 3}
@@ -170,6 +170,22 @@ def today_goals(db: Session, today: date) -> list[dict]:
     return [goal_view(db, g, today) for g in sorted_goals(shown)]
 
 
+def backfill_view(db: Session, player: Player, today: date) -> dict:
+    """Yesterday's quests that can still be backfilled (补签). `missed` counts the dailies among them."""
+    day = today - timedelta(days=1)
+    goals = sorted_goals(backfill_candidates(db, player, today))
+    return {
+        "day": day.isoformat(),
+        "missed": sum(1 for g in goals if g.kind in DAILY_KINDS),
+        "goals": [
+            {"id": g.id, "name": g.name, "kind": g.kind, "attribute": g.attribute, "difficulty": g.difficulty,
+             "exp": rules.EXP_BY_DIFFICULTY[g.difficulty], "weekly_target": g.weekly_target,
+             "week_count": week_count(db, g.id, day) if g.kind == "weekly" else None}
+            for g in goals
+        ],
+    }
+
+
 def event_view(ev: Event) -> dict:
     return {
         "id": ev.id,
@@ -199,8 +215,11 @@ def calendar_month(db: Session, player: Player, year: int, month: int, today: da
     dailies = [g for g in goals if g.kind in DAILY_KINDS]
 
     by_day: dict[date, set[int]] = defaultdict(set)
-    for goal_id, d in db.execute(select(CheckIn.goal_id, CheckIn.day).where(CheckIn.day >= first, CheckIn.day <= last)):
+    backfilled: dict[date, int] = defaultdict(int)
+    rows = db.execute(select(CheckIn.goal_id, CheckIn.day, CheckIn.backfill).where(CheckIn.day >= first, CheckIn.day <= last))
+    for goal_id, d, made_up in rows:
         by_day[d].add(goal_id)
+        backfilled[d] += bool(made_up)
     recs = {r.day: r for r in db.scalars(select(DayRecord).where(DayRecord.day >= first, DayRecord.day <= last))}
 
     days = []
@@ -218,6 +237,7 @@ def calendar_month(db: Session, player: Player, year: int, month: int, today: da
                 extra=len([i for i in done_ids if kinds.get(i) not in DAILY_KINDS]),
                 full_clear=bool(rec and rec.full_clear),
                 hp_loss=rec.hp_loss if rec else 0,
+                backfilled=backfilled.get(d, 0),
             )
         days.append(entry)
         d += timedelta(days=1)
@@ -237,6 +257,7 @@ def day_detail(db: Session, player: Player, d: date, today: date) -> dict:
             "note": c.note,
             "exp": c.exp,
             "time": iso_utc(c.created_at),
+            "backfill": c.backfill,
         }
         for c in checkins
         if c.goal_id in goals
@@ -250,6 +271,7 @@ def day_detail(db: Session, player: Player, d: date, today: date) -> dict:
     return {
         "day": d.isoformat(),
         "is_today": d == today,
+        "can_backfill": d == today - timedelta(days=1) and d >= player.created_day,
         "before_start": d < player.created_day,
         "done": done,
         "missed": missed,

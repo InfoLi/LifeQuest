@@ -55,6 +55,14 @@ export async function checkIn(goal, note = '') {
   pushEffects(effects)
 }
 
+// 补签: tick a quest for yesterday. The server settles yesterday again (HP refund, full clear, streak).
+export async function backfillCheckIn(goal, note = '') {
+  sfx.check(0)
+  const { effects, ...state } = await api('POST', `/api/goals/${goal.id}/backfill`, { note })
+  store.state = state
+  pushEffects(effects)
+}
+
 export async function undoCheckIn(goal) {
   sfx.undo()
   store.state = await api('DELETE', `/api/goals/${goal.id}/checkin`)

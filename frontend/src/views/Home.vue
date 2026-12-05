@@ -4,6 +4,7 @@ import { api } from '../api'
 import { EVENT_STYLE, fmtDay, fmtNum, fmtTime } from '../constants'
 import { sfx } from '../sfx'
 import { checkIn, loadState, pushEffects, setPlayer, store, toast } from '../store'
+import BackfillSheet from '../components/BackfillSheet.vue'
 import CountUp from '../components/CountUp.vue'
 import Icon from '../components/Icon.vue'
 import PixelSprite from '../components/PixelSprite.vue'
@@ -123,6 +124,27 @@ const PARTNER_COLORS = {
   agil: 'linear-gradient(180deg, #6c7a8e, #3d4858)',
   argo: 'linear-gradient(180deg, #d39a2c, #8c6218)',
   leone: 'linear-gradient(180deg, #4f78d0, #2c4c96)',
+}
+
+// 补签 reminder: shown while yesterday has unticked dailies, until dismissed for that day.
+const backfillOpen = ref(false)
+const HIDE_KEY = 'lq-backfill-hidden'
+const backfillHidden = ref(readHidden())
+function readHidden() {
+  try {
+    return localStorage.getItem(HIDE_KEY)
+  } catch {
+    return null
+  }
+}
+const showBackfill = computed(() => s.value?.backfill?.missed > 0 && backfillHidden.value !== s.value.backfill.day)
+function hideBackfill() {
+  backfillHidden.value = s.value.backfill.day
+  try {
+    localStorage.setItem(HIDE_KEY, backfillHidden.value)
+  } catch {
+    /* private mode: hidden until reload */
+  }
 }
 
 async function quickCheck(goal) {
@@ -316,6 +338,12 @@ async function quickCheck(goal) {
         <h2>今日委托</h2>
         <span class="right num">{{ dailyDone }} / {{ daily.length }}　<RouterLink to="/quests">委托板</RouterLink></span>
       </div>
+      <div v-if="showBackfill" class="backfill-tip">
+        <Icon name="clock" :size="18" :stroke="2.4" />
+        <span class="spacer">昨天（{{ fmtDay(s.backfill.day) }}）还有 <b class="num">{{ s.backfill.missed }}</b> 项日常没打卡</span>
+        <button class="btn small gold" @click="backfillOpen = true">补签</button>
+        <button class="x" aria-label="今天不再提示" @click="hideBackfill"><Icon name="close" :size="16" :stroke="2.6" /></button>
+      </div>
       <section class="card quests">
         <div v-if="!groups.length" class="empty">
           尚无待执行的委托
@@ -352,6 +380,7 @@ async function quickCheck(goal) {
     <div v-else class="empty">加载中…</div>
 
     <QuestSheet :goal-id="openId" @close="openId = null" />
+    <BackfillSheet :open="backfillOpen" @close="backfillOpen = false" />
 
     <Sheet :open="!!sheetFest" :title="shownFest ? `${shownFest.tag} · ${shownFest.name}` : ''" @close="festSheet = null">
       <div v-if="shownFest" class="fest-detail">
@@ -774,6 +803,33 @@ async function quickCheck(goal) {
 
 .quests {
   padding: 4px 16px;
+}
+
+.backfill-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 6px 8px 14px;
+  border: 1.5px solid #e6cf9f;
+  border-radius: 16px;
+  background: var(--gold-soft);
+  color: #5b3d0c;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.backfill-tip .x {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  color: #8a6a2c;
 }
 
 .gtitle {

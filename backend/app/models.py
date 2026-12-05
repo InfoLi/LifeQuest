@@ -104,6 +104,7 @@ class CheckIn(Base):
     exploration: Mapped[float] = mapped_column(Float, default=0.0)
     boss_damage: Mapped[int] = mapped_column(Integer, default=0)
     crit: Mapped[bool] = mapped_column(Boolean, default=False)
+    backfill: Mapped[bool] = mapped_column(Boolean, default=False)  # made up the next day (补签)
 
 
 class DayRecord(Base):

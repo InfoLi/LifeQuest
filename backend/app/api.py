@@ -132,6 +132,7 @@ def state_payload(ctx: Ctx) -> dict:
         "goals": views.today_goals(ctx.db, ctx.today),
         "events": views.recent_events(ctx.db, 20),
         "notices": views.pending_notices(ctx.db),
+        "backfill": views.backfill_view(ctx.db, ctx.player, ctx.today),
     }
 
 
@@ -302,7 +303,7 @@ async def export_backup(ctx: Ctx = Depends(game_ctx)):
     p = ctx.player
     goal_names = {g.id: g.name for g in ctx.db.scalars(select(Goal)).all()}
     return {
-        "version": "1.0.2",
+        "version": "1.0.3",
         "exported_at": ctx.now.isoformat(),
         "today": ctx.today.isoformat(),
         "player": {
@@ -340,7 +341,7 @@ async def export_backup(ctx: Ctx = Depends(game_ctx)):
             {
                 "day": c.day.isoformat(), "goal_id": c.goal_id, "goal": goal_names.get(c.goal_id, ""), "note": c.note,
                 "exp": c.exp, "coins": c.coins, "hp": c.hp, "floor": c.floor_at, "exploration": c.exploration,
-                "boss_damage": c.boss_damage, "crit": c.crit,
+                "boss_damage": c.boss_damage, "crit": c.crit, "backfill": c.backfill,
                 "created_at": iso_utc(c.created_at),
             }
             for c in ctx.db.scalars(select(CheckIn).order_by(CheckIn.day, CheckIn.id)).all()
@@ -505,6 +506,19 @@ async def check_in(goal_id: int, body: CheckInBody, ctx: Ctx = Depends(game_ctx)
     goal = get_goal(ctx, goal_id)
     try:
         effects = engine.check_in(ctx.db, ctx.player, goal, ctx.today, body.note, now=ctx.now)
+    except engine.GameError as exc:
+        ctx.db.rollback()
+        raise game_error(exc)
+    ctx.db.commit()
+    return {"effects": effects, **state_payload(ctx)}
+
+
+@router.post("/goals/{goal_id}/backfill")
+async def backfill(goal_id: int, body: CheckInBody, ctx: Ctx = Depends(game_ctx)):
+    """补签: check a quest in for yesterday and settle yesterday again."""
+    goal = get_goal(ctx, goal_id)
+    try:
+        effects = engine.backfill_check_in(ctx.db, ctx.player, goal, ctx.today, body.note)
     except engine.GameError as exc:
         ctx.db.rollback()
         raise game_error(exc)

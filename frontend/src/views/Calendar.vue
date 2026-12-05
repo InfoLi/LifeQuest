@@ -3,7 +3,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api } from '../api'
 import { ATTRS, KINDS, fmtDay, fmtTime } from '../constants'
-import { store, toast } from '../store'
+import { loadState, store, toast } from '../store'
+import BackfillSheet from '../components/BackfillSheet.vue'
 import Icon from '../components/Icon.vue'
 import ReportView from '../components/ReportView.vue'
 import Sheet from '../components/Sheet.vue'
@@ -17,6 +18,8 @@ const today = computed(() => store.state?.today)
 const ym = ref(null)
 const data = ref(null)
 const detail = ref(null)
+const backfillOpen = ref(false)
+const canBackfill = computed(() => detail.value?.can_backfill && store.state?.backfill?.goals.length > 0)
 
 async function load() {
   try {
@@ -73,10 +76,17 @@ const summary = computed(() => {
 async function openDay(d) {
   if (d.blank || d.state === 'none') return
   try {
-    detail.value = await api('GET', `/api/day/${d.day}`)
+    const res = await api('GET', `/api/day/${d.day}`)
+    if (res.can_backfill && !store.state) await loadState()
+    detail.value = res
   } catch (e) {
     toast(e.message, 'error')
   }
+}
+
+function startBackfill() {
+  detail.value = null
+  backfillOpen.value = true
 }
 </script>
 
@@ -121,6 +131,7 @@ async function openDay(d) {
             >
               <template v-if="!d.blank">
                 <span class="n num">{{ d.n }}</span>
+                <span v-if="d.backfilled" class="bf" title="含补签">补</span>
                 <span v-if="d.full_clear" class="mark"><Icon name="star" :size="12" :stroke="2.6" /></span>
                 <span v-else-if="d.state !== 'none' && d.total" class="frac num">{{ d.done }}/{{ d.total }}</span>
                 <span v-else-if="d.state !== 'none' && d.extra" class="frac num">+{{ d.extra }}</span>
@@ -161,8 +172,9 @@ async function openDay(d) {
               <div class="row">
                 <b>{{ c.name }}</b>
                 <span class="chip small">{{ KINDS[c.kind].name }}</span>
+                <span v-if="c.backfill" class="chip small bf-chip">补签</span>
                 <span class="spacer" />
-                <span class="muted num tm">{{ fmtTime(c.time) }}</span>
+                <span v-if="!c.backfill" class="muted num tm">{{ fmtTime(c.time) }}</span>
               </div>
               <div v-if="c.note" class="note">{{ c.note }}</div>
             </div>
@@ -177,8 +189,12 @@ async function openDay(d) {
             </div>
           </div>
         </template>
+        <button v-if="canBackfill" class="btn gold block bf-btn" @click="startBackfill">
+          <Icon name="check" :size="18" :stroke="2.6" />补签这一天
+        </button>
       </template>
     </Sheet>
+    <BackfillSheet :open="backfillOpen" @close="backfillOpen = false" @done="load" />
   </div>
 </template>
 
@@ -296,6 +312,25 @@ async function openDay(d) {
   border: 2.5px solid var(--ink);
 }
 
+.bf {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 9px;
+  font-weight: 900;
+  color: var(--gold);
+}
+
+.bf-chip {
+  border-color: #e6cf9f;
+  background: var(--gold-soft);
+  color: #5b3d0c;
+}
+
+.bf-btn {
+  margin-top: 16px;
+}
+
 .cell.hurt::after {
   content: "";
   position: absolute;
@@ -362,7 +397,7 @@ async function openDay(d) {
   color: var(--muted);
 }
 
-.gold {
+.tile .gold {
   color: var(--gold);
 }
 

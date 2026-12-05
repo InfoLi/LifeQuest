@@ -149,7 +149,7 @@ def test_export_holds_every_record(tmp_path, monkeypatch):
         assert c.post(f"/api/goals/{gid}/checkin", json={"note": "读完第三章"}).status_code == 200
 
         exp = c.get("/api/export").json()
-        assert exp["version"] == "1.0.2"
+        assert exp["version"] == "1.0.3"
         assert exp["checkins"][0]["note"] == "读完第三章" and exp["checkins"][0]["goal"] == "读书"
         assert exp["events"] and exp["packs"]
         assert "undo_log" not in exp["player"]["stats"]

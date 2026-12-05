@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from . import auth
 from .api import router
 from .config import Settings
-from .db import Base, make_engine, make_sessionmaker
+from .db import Base, make_engine, make_sessionmaker, upgrade_schema
 
 log = logging.getLogger("lifequest")
 
@@ -54,6 +54,7 @@ def create_app(cfg: Settings | None = None) -> FastAPI:
 
     engine = make_engine(f"sqlite:///{cfg.db_path}")
     Base.metadata.create_all(engine)
+    upgrade_schema(engine)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
