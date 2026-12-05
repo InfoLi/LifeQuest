@@ -48,7 +48,7 @@ docker compose ps
 
 ### 1. 取得源码并填写配置
 
-确认服务器装有 Git 和 Docker Compose。私有仓库需要用已有仓库访问权限的账号或 SSH 凭据克隆，也可以从 GitHub 下载源码后传到服务器。
+确认服务器装有 Git 和 Docker Compose。可以直接克隆公开仓库，也可以从 GitHub 下载源码后传到服务器。
 
 ```bash
 # 以下 Docker 命令假设当前用户可操作 Docker，需要时在命令前加 sudo。
@@ -130,7 +130,7 @@ curl -fsSI https://quest.example.com/
 仅本机试用时跳过代理和证书，设置 LQ_COOKIE_SECURE=false。
 LQ_LLM_* 可以留空。
 验证容器状态、/api/health 和首页。有域名时也验证 HTTPS 和 HTTP 跳转。
-需要我配置 DNS、云安全组或协助访问私有仓库时，告诉我具体要做什么，再继续验证。
+需要我配置 DNS 或云安全组时，告诉我具体要做什么，再继续验证。
 完成后告诉我访问地址、检查结果、如何安全获取登录口令，以及数据存放位置。
 ```
 
