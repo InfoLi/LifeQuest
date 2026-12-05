@@ -1,0 +1,25 @@
+name: lifequest
+
+services:
+  lifequest:
+    build: .
+    image: lifequest:latest
+    container_name: lifequest
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      # only reachable from the server itself; nginx proxies the domain to it
+      - "127.0.0.1:${LQ_PORT:-8090}:8000"
+    volumes:
+      - lifequest-data:/data
+    # small server shared with other services: cap what LifeQuest can take
+    mem_limit: 256m
+    cpus: 1.0
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  lifequest-data:

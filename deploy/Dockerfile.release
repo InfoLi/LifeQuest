@@ -1,0 +1,20 @@
+# Runtime image used inside a release package (scripts/make-release.sh).
+# The web app is already built into ./static, so the server needs no Node.js.
+FROM python:3.13-slim
+LABEL app=lifequest
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    LQ_DATA_DIR=/data \
+    LQ_STATIC_DIR=/app/static
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app ./app
+COPY static ./static
+RUN useradd --create-home --uid 1000 lq && mkdir -p /data && chown lq:lq /data
+USER lq
+VOLUME ["/data"]
+EXPOSE 8000
+HEALTHCHECK --interval=60s --timeout=5s --start-period=10s \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')" || exit 1
+CMD ["uvicorn", "app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

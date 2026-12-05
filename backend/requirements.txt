@@ -1,0 +1,24 @@
+# Exact versions the test suite passed with (v1.0.1, Python 3.13).
+# To upgrade: loosen a pin, reinstall, run pytest, then re-pin with `pip freeze`.
+fastapi==0.165.0
+starlette==1.10.0
+pydantic==2.14.4
+pydantic_core==2.50.5
+annotated-doc==0.0.7
+annotated-types==0.8.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+opentelemetry-api==1.45.3
+anyio==4.16.0
+idna==3.20
+uvicorn[standard]==0.55.0
+click==8.5.1
+h11==0.16.0
+httptools==0.9.0
+python-dotenv==1.2.4
+PyYAML==6.0.4
+uvloop==0.23.0
+watchfiles==1.3.0
+websockets==17.4
+SQLAlchemy==2.1.9
+tzdata==2026.6

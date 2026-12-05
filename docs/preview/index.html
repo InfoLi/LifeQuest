@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LifeQuest v0.2 预览</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a friendly build review for one person — show the flow videos, the screens, the numbers, then what changed.
+   IDEA: the app's own collector's binder: phone screens laid out like cards in sleeves.
+   PICTURE: a fanned hand of three phone screens (home, best card, equipment card).
+   COLOUR and TYPE: the app's paper #f3efe6, ink #221d33, gold #c8963e; Noto Sans SC heavy titles.
+   LAYOUT: one column; each chapter is a heading, a line of context and a sideways scroller of phones. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f3efe6,#17141f);--paper2:light-dark(#ebe4d6,#221d2e);--card:light-dark(#fffdf8,#252033);
+  --ink:light-dark(#221d33,#f1ece2);--muted:light-dark(#6f6880,#aaa3b9);--line:light-dark(#e2d9c7,#3a3349);
+  --gold:light-dark(#a8741f,#e2b45a);--goldbg:light-dark(#f6e7c4,#3b3020);--frame:#221d33}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:900;margin:0 0 12px;text-wrap:balance}
+h2{font-size:clamp(24px,3.4vw,32px);line-height:1.15;font-weight:900;margin:0 0 6px;text-wrap:balance}
+p{margin:0}
+.lead{max-width:60ch;color:var(--muted)}
+.note{font-size:13px;color:var(--muted);margin-top:8px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:center}
+.fan{position:relative;height:clamp(300px,52vw,470px);display:flex;justify-content:center;align-items:flex-end;overflow-x:clip}
+.fan .ph{position:absolute;bottom:0;width:clamp(126px,22vw,210px);transform-origin:50% 100%}
+.fan .ph:nth-child(1){transform:translateX(-62%) rotate(-9deg)}
+.fan .ph:nth-child(2){z-index:2;bottom:18px}
+.fan .ph:nth-child(3){transform:translateX(62%) rotate(9deg)}
+.ph{display:block;padding:6px;border-radius:26px;background:var(--frame);box-shadow:0 14px 30px rgba(34,29,51,.25);cursor:zoom-in;border:0}
+.ph img{display:block;width:100%;aspect-ratio:390/844;object-fit:cover;object-position:top;border-radius:20px;background:#f3efe6}
+.ph:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.toc{display:flex;gap:8px;overflow-x:auto;padding:4px 0 2px;margin-top:22px}
+.toc a{flex:none;padding:9px 16px;border-radius:999px;background:var(--card);border:1.5px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+.toc a:hover{border-color:var(--gold)}
+section.ch{border-top:1.5px solid var(--line)}
+section.ch:nth-of-type(even){background:var(--paper2)}
+.ch-head{display:flex;gap:16px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
+.nav{display:flex;gap:8px}
+.nav button,.lb button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:700 20px/1 inherit;cursor:pointer}
+.nav button:focus-visible,.lb button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.strip{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;padding:6px 4px 14px;scrollbar-width:thin}
+.shot{flex:none;width:clamp(170px,40vw,220px);scroll-snap-align:start;margin:0}
+.shot figcaption{margin-top:10px}
+.shot b{display:block;font-size:15px}
+.shot span{display:block;font-size:13px;color:var(--muted);line-height:1.45}
+.long{display:inline-block;margin-left:6px;padding:0 7px;border-radius:6px;background:var(--goldbg);color:var(--gold);font-size:12px;font-weight:700;vertical-align:2px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px;margin-top:18px}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:18px 20px}
+.box h3{margin:0 0 10px;font-size:17px;font-weight:900}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:13px;color:var(--muted);text-align:left;font-weight:700;padding:6px 4px;border-bottom:1.5px solid var(--line)}
+td{padding:8px 4px;border-bottom:1px dashed var(--line)}
+td.r,th.r{text-align:right;white-space:nowrap}
+.rate{display:grid;grid-template-columns:4.2em minmax(0,1fr) 3.6em;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.rate i{display:block;height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.rate i em{display:block;height:100%;background:var(--ink);border-radius:5px;min-width:3px}
+.rate .v{text-align:right;font-variant-numeric:tabular-nums}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
+.kv span{color:var(--muted);white-space:nowrap}.kv b{text-align:right}
+ol.qs{margin:16px 0 0;padding:0;list-style:none;counter-reset:q;display:grid;gap:12px}
+ol.qs li{counter-increment:q;background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 18px 16px 58px;position:relative}
+ol.qs li::before{content:counter(q);position:absolute;left:16px;top:15px;width:30px;height:30px;border-radius:50%;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-weight:900}
+ol.qs b{display:block;font-size:16px}
+ol.qs span{color:var(--muted);font-size:14px}
+.lb{position:fixed;inset:0;z-index:10;background:rgba(23,20,31,.95);display:none;flex-direction:column;align-items:center}
+.lb.on{display:flex}
+.lb .bar{width:100%;max-width:520px;display:flex;align-items:center;gap:10px;padding:12px 16px;color:#f3efe6}
+.lb .bar b{flex:1}
+.lb .sc{flex:1;width:100%;max-width:520px;overflow-y:auto;padding:0 16px 24px}
+.lb img{display:block;width:100%;border-radius:18px}
+footer{color:var(--muted);font-size:13px}
+.vids{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:22px;margin-top:20px}
+.vid{display:grid;grid-template-columns:minmax(0,260px) minmax(0,1fr);gap:18px;align-items:start;background:var(--card);border:1.5px solid var(--line);border-radius:22px;padding:16px}
+.vid .frame{padding:6px;border-radius:26px;background:var(--frame);box-shadow:0 14px 30px rgba(34,29,51,.25)}
+.vid video{display:block;width:100%;aspect-ratio:390/844;border-radius:20px;background:#f3efe6}
+.vid h3{margin:2px 0 4px;font-size:19px;font-weight:900}
+.vid p{font-size:14px;color:var(--muted);margin-bottom:10px}
+.chs{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.chs button{width:100%;min-height:40px;display:flex;gap:10px;align-items:center;text-align:left;padding:6px 10px;border-radius:12px;border:1.5px solid transparent;background:none;color:var(--ink);font:inherit;font-size:14px;cursor:pointer}
+.chs button:hover,.chs button.on{background:var(--goldbg);border-color:var(--line)}
+.chs button:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+.chs time{flex:none;width:3.2em;color:var(--gold);font-weight:700;font-variant-numeric:tabular-nums}
+.adj{margin:16px 0 0;padding:0;list-style:none;display:grid;gap:12px}
+.adj>li{background:var(--card);border:1.5px solid var(--line);border-radius:18px;padding:16px 18px}
+.adj ul li{margin:3px 0}
+.adj b{display:block;font-size:16px;margin-bottom:4px}
+.adj ul{margin:6px 0 0;padding-left:1.2em;color:var(--muted);font-size:14px}
+.adj span{color:var(--muted);font-size:14px}
+@media(max-width:600px){.vid{grid-template-columns:minmax(0,1fr)}.vid .frame{max-width:300px;margin:0 auto;width:100%}}
+@media(min-width:860px){.hero{grid-template-columns:minmax(0,1fr) minmax(0,1.1fr)}}
+@media(prefers-reduced-motion:no-preference){.ph{transition:transform .25s}.strip .ph:hover{transform:translateY(-4px)}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>LifeQuest v0.2：两段全流程录屏和 31 张截图</h1>
+      <p class="lead">先看两段录屏：一段是新玩家第一天，一段是坚持三周以后。下面是按使用顺序分组的截图（点开可以看完整长图）、关键数值，以及按你的反馈做的调整。</p>
+      <p class="note">录屏和截图里都是模拟出来的示例数据（角色 Ryn），不是真实记录。圆点表示手指点击的位置。</p>
+      <nav class="toc" id="toc"></nav>
+    </div>
+    <div class="fan" id="fan"></div>
+  </div>
+</header>
+
+<section class="band ch" id="flow">
+  <div class="wrap">
+    <h2>全流程演示：从第一次打开到坚持三周</h2>
+    <p class="lead">都是真实运行的应用，按手机尺寸录制。点右边的章节可以直接跳到那一段。</p>
+    <div class="vids" id="vids"></div>
+  </div>
+</section>
+
+<main id="chapters"></main>
+
+<section class="band ch" id="numbers">
+  <div class="wrap">
+    <h2>关键数值：补给包只能靠打卡获得</h2>
+    <p class="lead">补给包不能花钱买，也没有限时或定时免费的包。下面这些数值都可以再调。</p>
+    <div class="grid2">
+      <div class="box">
+        <h3>补给包从哪里来</h3>
+        <table>
+          <thead><tr><th>补给包</th><th>怎么获得</th><th class="r">件数</th><th class="r">保底</th></tr></thead>
+          <tbody id="packrows"></tbody>
+        </table>
+        <p class="note">连续 30 包没出 SSR 及以上时，下一包必出一件。</p>
+      </div>
+      <div class="box">
+        <h3>每件装备的稀有度概率</h3>
+        <div id="rates"></div>
+        <p class="note">22 天模拟共获得 57 件：N 28、R 18、SR 10、SSR 1。</p>
+      </div>
+      <div class="box">
+        <h3>晶币</h3>
+        <div id="coins"></div>
+        <p class="note">晶币只用来兑换你自己在商店里设定的现实奖励。</p>
+      </div>
+      <div class="box">
+        <h3>HP（新手友好版）</h3>
+        <div id="hprules"></div>
+        <p class="note">等你习惯了，可以在设置里把难度调到「标准」或「硬核」。</p>
+      </div>
+      <div class="box">
+        <h3>装备加成（所有装备合计的上限）</h3>
+        <div id="caps"></div>
+        <p class="note">特殊词条：守护结晶（每周抵消一天的 HP 损失）、不灭之羽（倒下不掉 EXP）。</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band ch" id="changes">
+  <div class="wrap">
+    <h2>按你的反馈做的调整</h2>
+    <ol class="adj" id="adj"></ol>
+  </div>
+</section>
+
+<footer class="band"><div class="wrap">注：本页录屏与截图为 v0.2 视觉存档；v0.3 艾恩葛朗特世界观、攻略编年史与去引导语改造详情见 <code>docs/DESIGN.md</code> 与 <code>docs/PROGRESS.md</code>。</div></footer>
+
+<div class="lb" id="lb" role="dialog" aria-modal="true" aria-labelledby="lbt">
+  <div class="bar"><b id="lbt"></b><button id="lbx" aria-label="关闭">✕</button></div>
+  <div class="sc" id="lbs"><img id="lbi" alt=""></div>
+</div>
+
+<script>
+{
+const CH = [
+  {id:'home', t:'主页与打卡', d:'打卡后，EXP、晶币、熟练度和探索度会依次飘出。当天全部完成时会弹出「今日全清」卡；新得到的补给包和刚达成的成就会合并显示在一张卡上。', s:[
+    ['01-login','登录','用你自己在服务器上设的口令'],
+    ['02-notice','结算通知','打开应用时汇总漏签和 HP 变化'],
+    ['03-home','主页（主界面）','打开应用的第一屏：角色状态、补给站入口、今日任务、冒险日志',1],
+    ['04-floaters','打卡飘字','EXP / 晶币 / 熟练度 / 探索度'],
+    ['05-effect-card','今日全清','等飘字结束后才出现'],
+    ['05b-reward-card','获得奖励','补给包和成就合并在一张卡里'],
+    ['06-quest-sheet','任务详情','写备注、看熟练度、撤销误触'],
+    ['07-quests','任务管理','每日 / 戒除 / 每周 / 支线'],
+    ['08-new-goal','接取新任务','难度决定 EXP 和晶币'],
+  ]},
+  {id:'packs', t:'补给站与开包', d:'未开的包都摆在补给站里。开包时沿封条拖动撕开，卡背的光晕暗示稀有度，最好的一张总是留到最后翻开。', s:[
+    ['09-supply','补给站','未开的包、下一包的进度、获取途径、概率',1],
+    ['10-pack-seal','补给包','沿封条拖动撕开，或点一下'],
+    ['11-pack-tearing','撕开封条','拖到四分之三处自动撕开'],
+    ['12-card-back','卡背','光晕颜色暗示稀有度'],
+    ['13-card-first','翻开','每张卡有编号、来源和词条'],
+    ['14-card-best','压轴','最好的一张放在最后'],
+    ['15-pack-summary','本次获得','可以直接去背包装备'],
+  ]},
+  {id:'bag', t:'背包与装备', d:'一共 4 个装备位：武器、防具、饰品 ×2。所有加成都写在顶部；装备卡上可以看到主属性、词条和分解价格。', s:[
+    ['16-bag','背包','装备位、当前加成、筛选和排序',1],
+    ['17-item-detail','装备卡','SSR 斗篷：3 条词条'],
+    ['18-salvage','批量分解','一键选中 N / R 换晶币'],
+  ]},
+  {id:'cal', t:'日历与报告', d:'日历里金色表示当天全清，蓝色深浅表示完成多少，红点表示那天扣了 HP。周报和月报可以往前翻看。', s:[
+    ['19-calendar','日历（本月）','今天才 12 月 2 日'],
+    ['19b-calendar-prev','日历（上个月）','一整月的样子'],
+    ['20-day','当日详情','完成了什么、漏了什么、备注'],
+    ['21-week-report','周报','和上周对比、每日柱状图、各任务完成率',1],
+    ['22-month-report','月报','同样的结构，按月统计',1],
+  ]},
+  {id:'me', t:'角色、奖杯与奖励商店', d:'奖杯页列出 49 个成就，达成后手动领取晶币、补给包和称号。奖励商店里的东西全部由你自己设定。', s:[
+    ['23-character','角色','累计数据、属性雷达、技能、称号',1],
+    ['24-trophies','奖杯','49 个成就，分 5 类',1],
+    ['25-claim','领取成就','晶币 + 补给包 + 称号'],
+    ['26-shop','奖励商店','余额、全清一天大约能赚多少',1],
+    ['27-redeem-confirm','确认兑换','显示兑换后还剩多少'],
+    ['28-add-reward','添加奖励','按现在的任务估算要全清几天'],
+    ['29-settings','设置','初始武器、难度、日分界线、时区'],
+  ]},
+];
+const PACKS = [['基础补给包','每累计打卡 5 次','1','—'],['全清补给包','当日全清','2','R'],['属性补给包','同一属性完成 10 次','2','R'],['Boss 宝箱','击败楼层 Boss','5','SR'],['金色补给包','重要成就','3','SSR']];
+const RATES = [['N 普通',55],['R 稀有',32],['SR 史诗',10],['SSR 传说',2.7],['UR 神话',0.3]];
+const COINS = [['完成任务','简单 5 · 普通 10 · 困难 20'],['当日全清','+20'],['击败 Boss','50 × 楼层'],['领取成就','30 – 1000'],['分解装备','N 5 · R 15 · SR 40 · SSR 120 · UR 400']];
+const CAPS = [['EXP','+30%'],['晶币','+50%'],['探索度','+40%'],['Boss 伤害','+60%'],['暴击率','+20%'],['HP 上限','+40'],['漏签少扣 HP','6'],['全清回复 HP','15']];
+const VIDS = [
+  {f:'part1', t:'第一天：新玩家', d:'登录、创建角色、接任务、第一次全清、开包、装备、领成就、设定奖励。', ch:[[0,'登录'],[3.2,'创建角色'],[6.7,'主页（还没有任务）'],[9.7,'接取任务'],[26.2,'打卡'],[36.5,'今日全清'],[43.7,'开补给包'],[55.9,'装备'],[63.2,'领取成就奖励'],[73.8,'设定自己的奖励'],[81,'日历与周报']]},
+  {f:'part2', t:'三周以后', d:'前一天的结算、打卡回血、开属性补给包、批量分解、月报、兑换奶茶、领奖杯。', ch:[[0,'打开应用：前一天的结算'],[6.4,'主页'],[9.2,'打卡'],[12.7,'补给站：开补给包'],[22.8,'背包：对比与批量分解'],[35.5,'日历与月报'],[44.4,'奖励商店：兑换'],[51,'奖杯']]},
+];
+const HP = [['每完成一个任务','+2'],['当日全清','+10'],['漏一个每日任务（温和）','-5，每天最多 -20'],['开始冒险的前 14 天','漏了也不扣'],['HP 归零','倒下：扣 5% 当前等级经验'],['倒下以后','HP 回到 50，连续 3 天全清回满']];
+const ADJ = [
+  ['1. 一开始不会受到太大打击', '', ['开始冒险的前 14 天是新手保护期：漏掉任务只在结算里提醒，不扣 HP。主页会显示「新手保护 · 还剩 N 天」。', '新角色默认「温和」难度：漏一个每日任务 -5 HP，每天最多 -20；倒下只扣 5% 当前等级经验。', '每完成一个任务回 2 HP，做一部分也能把漏掉的补回来。', '等你习惯了，在设置里把难度调到「标准」就行，或者跟我说一声，我们再一起调。']],
+  ['2. 掉落速度：保持现在的设定', '前期奖励多一点，更容易坚持下去。装备多了可以分解换晶币；就算运气不好，开 30 包也必出一件 SSR。用一段时间后我再根据真实数据看要不要调。', []],
+  ['3. 晶币价格：保持现在的设定', '奖励的价格由你自己定，添加奖励时会提示「大约需要全清几天」。按 3–4 个每日任务算，全清一天大约 60 晶币，可以参考：', ['小奖励（奶茶、零食）100–300，大约 2–5 天', '中等奖励（电影、聚餐）500–800，大约 1–2 周', '大奖励（新游戏、新鞋）2000 以上，大约 1 个月']],
+  ['4. 批量分解加了二次确认', '点「分解」后要再点一次「确认分解」才会执行，防止误触一次分解掉一大批装备。', []],
+];
+const src = (f) => 'img/' + f + '.webp';
+const all = CH.flatMap((c) => c.s);
+const phone = (f, label) => `<button class="ph" data-f="${f}" aria-label="查看完整截图：${label}"><img src="${src(f)}" alt="${label}" loading="lazy"></button>`;
+
+document.getElementById('toc').innerHTML = '<a href="#flow">全流程演示</a>' + CH.map((c) => `<a href="#${c.id}">${c.t}</a>`).join('') + '<a href="#numbers">关键数值</a><a href="#changes">这次的调整</a>';
+document.getElementById('fan').innerHTML = [['03-home','主页'],['14-card-best','开包'],['17-item-detail','装备卡']].map(([f, l]) => phone(f, l)).join('');
+document.getElementById('chapters').innerHTML = CH.map((c) => `
+  <section class="band ch" id="${c.id}"><div class="wrap">
+    <div class="ch-head"><div><h2>${c.t}</h2><p class="lead">${c.d}</p></div>
+      <div class="nav"><button data-dir="-1" aria-label="上一张">‹</button><button data-dir="1" aria-label="下一张">›</button></div></div>
+    <div class="strip" tabindex="0" aria-label="${c.t}截图">${c.s.map(([f, t, d, long]) => `
+      <figure class="shot">${phone(f, t)}<figcaption><b>${t}${long ? '<em class="long">长图</em>' : ''}</b><span>${d}</span></figcaption></figure>`).join('')}
+    </div></div></section>`).join('');
+document.getElementById('packrows').innerHTML = PACKS.map(([a, b, c, d]) => `<tr><td><b>${a}</b></td><td>${b}</td><td class="r">${c}</td><td class="r">${d}</td></tr>`).join('');
+document.getElementById('rates').innerHTML = RATES.map(([n, v]) => `<div class="rate"><span>${n}</span><i><em style="width:${(v / 55) * 100}%"></em></i><span class="v">${v}%</span></div>`).join('');
+document.getElementById('coins').innerHTML = COINS.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+document.getElementById('caps').innerHTML = CAPS.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+document.getElementById('hprules').innerHTML = HP.map(([k, v]) => `<div class="kv"><span>${k}</span><b>${v}</b></div>`).join('');
+document.getElementById('adj').innerHTML = ADJ.map(([t, d, list]) => `<li><b>${t}</b>${d ? `<span>${d}</span>` : ''}${list.length ? `<ul>${list.map((x) => `<li>${x}</li>`).join('')}</ul>` : ''}</li>`).join('');
+const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+document.getElementById('vids').innerHTML = VIDS.map((v) => `
+  <div class="vid">
+    <div class="frame"><video id="v-${v.f}" src="video/${v.f}.mp4" poster="video/${v.f}.jpg" controls playsinline preload="metadata"></video></div>
+    <div><h3>${v.t}</h3><p>${v.d}</p>
+      <ul class="chs">${v.ch.map(([t, name], i) => `<li><button data-v="${v.f}" data-t="${t}" data-i="${i}"><time>${mmss(t)}</time>${name}</button></li>`).join('')}</ul>
+    </div>
+  </div>`).join('');
+document.querySelectorAll('.chs button').forEach((b) => b.addEventListener('click', () => {
+  const v = document.getElementById('v-' + b.dataset.v);
+  v.currentTime = Number(b.dataset.t);
+  const p = v.play(); if (p && p.catch) p.catch(() => {});
+}));
+VIDS.forEach((cfg) => {
+  const v = document.getElementById('v-' + cfg.f);
+  const btns = [...document.querySelectorAll(`.chs button[data-v="${cfg.f}"]`)];
+  v.addEventListener('timeupdate', () => {
+    let cur = 0;
+    cfg.ch.forEach(([t], i) => { if (v.currentTime >= t) cur = i; });
+    btns.forEach((b, i) => b.classList.toggle('on', i === cur));
+  });
+});
+
+const step = (strip, dir) => {
+  const w = strip.querySelector('.shot').getBoundingClientRect().width + 18;
+  strip.scrollBy({ left: dir * w, behavior: 'smooth' });
+};
+document.querySelectorAll('.ch').forEach((sec) => {
+  const strip = sec.querySelector('.strip');
+  if (!strip) return;
+  sec.querySelectorAll('.nav button').forEach((b) => b.addEventListener('click', () => step(strip, Number(b.dataset.dir))));
+  strip.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); step(strip, e.key === 'ArrowRight' ? 1 : -1); }
+  });
+});
+
+const lb = document.getElementById('lb'), lbi = document.getElementById('lbi'), lbt = document.getElementById('lbt'), lbs = document.getElementById('lbs');
+let opener = null;
+const close = () => { lb.classList.remove('on'); document.body.style.overflow = ''; if (opener) opener.focus(); };
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('.ph');
+  if (!b) return;
+  const item = all.find((s) => s[0] === b.dataset.f);
+  opener = b;
+  lbi.src = src(b.dataset.f); lbi.alt = item ? item[1] : '';
+  lbt.textContent = item ? item[1] : '';
+  lbs.scrollTop = 0;
+  lb.classList.add('on'); document.body.style.overflow = 'hidden';
+  document.getElementById('lbx').focus();
+});
+document.getElementById('lbx').addEventListener('click', close);
+lb.addEventListener('click', (e) => { if (e.target === lb || e.target === lbs) close(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lb.classList.contains('on')) close(); });
+}
+</script>
+</body>
+</html>

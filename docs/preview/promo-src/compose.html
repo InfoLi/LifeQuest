@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #f3efe6; }
+  body { font-family: "Noto Sans CJK SC", "Noto Sans SC", sans-serif; color: #221d33; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; }
+
+  /* ---------- paper background */
+  #bg { position: absolute; inset: 0; background-color: #f3efe6;
+    background-image: linear-gradient(rgba(34,29,51,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(34,29,51,.045) 1px, transparent 1px);
+    background-size: 48px 48px; }
+  .blob { position: absolute; border-radius: 50%; filter: blur(90px); opacity: .55; }
+  #b1 { width: 760px; height: 760px; background: #f7e7c2; left: 520px; top: -260px; }
+  #b2 { width: 680px; height: 680px; background: #e4dcf7; left: -300px; top: 1180px; }
+  #b3 { width: 520px; height: 520px; background: #f2d9b8; left: 700px; top: 1500px; opacity: .35; }
+
+  /* ---------- captions */
+  #cap { position: absolute; left: 0; right: 0; top: 92px; height: 260px; text-align: center; }
+  .kicker { display: flex; align-items: center; justify-content: center; gap: 14px; font-size: 26px; font-weight: 700; letter-spacing: .42em; color: #c8963e; padding-left: .42em; }
+  .kicker .dash { width: 46px; height: 3px; background: linear-gradient(90deg, rgba(200,150,62,0), #c8963e); border-radius: 2px; }
+  .kicker .dash.r { background: linear-gradient(90deg, #c8963e, rgba(200,150,62,0)); }
+  .title { margin-top: 18px; font-size: 76px; font-weight: 900; letter-spacing: .06em; line-height: 1.12; color: #221d33; }
+  .sub { margin-top: 18px; font-size: 34px; font-weight: 500; letter-spacing: .06em; color: rgba(58,51,80,.78); }
+  .rar { display: inline-block; }
+  .r-N { color: #8a8f98; } .r-R { color: #3e7bd6; } .r-SR { color: #8b5cf6; } .r-SSR { color: #d39a22; }
+  .r-UR { background: linear-gradient(90deg, #ff4f9a, #8b5cf6 45%, #22b8ff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .dot { color: rgba(34,29,51,.28); margin: 0 .12em; }
+  #eq { display: none; align-items: flex-end; gap: 5px; height: 30px; }
+  #eq i { display: block; width: 6px; border-radius: 3px; background: #c8963e; }
+
+  /* ---------- phone */
+  #phone { position: absolute; left: 188px; top: 372px; width: 704px; height: 1496px; border-radius: 66px; background: #221d33; padding: 12px;
+    box-shadow: 0 50px 90px rgba(34,29,51,.26), 0 10px 26px rgba(34,29,51,.18), inset 0 0 0 2px rgba(255,255,255,.08); transform-origin: 50% 40%; }
+  .screen { position: relative; width: 680px; height: 1472px; border-radius: 54px; overflow: hidden; background: #f3efe6; }
+  .screen img { position: absolute; inset: 0; width: 680px; height: 1472px; }
+  #phone .glare { position: absolute; inset: 12px; border-radius: 54px; pointer-events: none;
+    background: linear-gradient(125deg, rgba(255,255,255,.10), rgba(255,255,255,0) 32%); }
+
+  /* ---------- intro / outro */
+  .card { position: absolute; inset: 0; background: radial-gradient(900px 700px at 50% 44%, #3a3157 0%, #221d33 55%, #17132a 100%); color: #fff; }
+  .glow { position: absolute; left: 50%; top: 44%; width: 900px; height: 900px; margin: -450px 0 0 -450px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(242,196,90,.32), rgba(242,196,90,0) 62%); }
+  .logo { position: absolute; left: 0; right: 0; text-align: center; font-weight: 900; letter-spacing: .3em; padding-left: .3em; white-space: nowrap; }
+  .logo span { display: inline-block; }
+  .logo .gold { color: #f2c45a; }
+  .line { position: absolute; left: 50%; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(242,196,90,0), #f2c45a, rgba(242,196,90,0)); }
+  .tag { position: absolute; left: 0; right: 0; text-align: center; font-size: 46px; font-weight: 700; letter-spacing: .12em; color: rgba(255,255,255,.92); }
+  .chip { position: absolute; left: 50%; transform: translateX(-50%); padding: 12px 30px; border: 2px solid rgba(242,196,90,.6); border-radius: 40px; font-size: 28px; letter-spacing: .3em; color: #f2c45a; white-space: nowrap; }
+  .spark { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: #f2c45a; box-shadow: 0 0 12px 3px rgba(242,196,90,.6); }
+  .big { position: absolute; left: 0; right: 0; text-align: center; font-size: 84px; font-weight: 900; letter-spacing: .1em; color: #fff; }
+  #flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+  #black { position: absolute; inset: 0; background: #000; opacity: 0; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg"><div class="blob" id="b1"></div><div class="blob" id="b2"></div><div class="blob" id="b3"></div></div>
+  <div id="cap">
+    <div class="kicker"><span class="dash"></span><span id="eq"></span><span id="k"></span><span class="dash r"></span></div>
+    <div class="title" id="ti"></div>
+    <div class="sub" id="su"></div>
+  </div>
+  <div id="phone"><div class="screen"><img id="ia"><img id="ib"></div><div class="glare"></div></div>
+
+  <div class="card" id="intro">
+    <div class="glow" id="iglow"></div>
+    <div id="isparks"></div>
+    <div class="chip" id="ichip" style="top: 640px">游戏化习惯养成</div>
+    <div class="logo" id="ilogo" style="top: 770px; font-size: 104px; letter-spacing: .22em; padding-left: .22em"></div>
+    <div class="line" id="iline" style="top: 960px"></div>
+    <div class="tag" id="itag" style="top: 1010px">把每天的小目标，变成一场冒险</div>
+  </div>
+
+  <div class="card" id="outro">
+    <div class="glow" id="oglow"></div>
+    <div id="osparks"></div>
+    <div class="big" id="o1" style="top: 640px">今天，</div>
+    <div class="big" id="o2" style="top: 760px">也往上走一层</div>
+    <div class="line" id="oline" style="top: 960px"></div>
+    <div class="logo" id="ologo" style="top: 1010px; font-size: 96px"></div>
+    <div class="tag" id="otag" style="top: 1170px; font-size: 34px; color: rgba(255,255,255,.7); letter-spacing: .3em">游戏化习惯养成</div>
+  </div>
+  <div id="flash"></div>
+  <div id="black"></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const eo = (x) => 1 - Math.pow(1 - clamp(x), 3);              // ease-out cubic
+const eback = (x) => { x = clamp(x); const c = 1.6; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const prog = (t, a, d) => clamp((t - a) / d);
+
+// deterministic pseudo-random
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+function makeLogo(el) {
+  el.innerHTML = '';
+  'LIFE QUEST'.split('').forEach((ch, i) => {
+    const s = document.createElement('span');
+    s.textContent = ch === ' ' ? ' ' : ch;
+    if (i > 4) s.className = 'gold';
+    el.appendChild(s);
+  });
+  return [...el.children];
+}
+const ilogo = makeLogo($('ilogo')), ologo = makeLogo($('ologo'));
+function makeSparks(el, n) {
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'spark'; el.appendChild(d);
+    out.push({ d, x: rnd() * 1080, y: rnd() * 1920, v: 30 + rnd() * 70, ph: rnd() * 6.28, s: .4 + rnd() * .9 });
+  }
+  return out;
+}
+const isp = makeSparks($('isparks'), 34), osp = makeSparks($('osparks'), 34);
+function drawSparks(sp, t, alpha) {
+  for (const p of sp) {
+    const y = ((p.y - p.v * t) % 1920 + 1920) % 1920;
+    const tw = .35 + .65 * Math.abs(Math.sin(t * 2.2 + p.ph));
+    p.d.style.transform = `translate(${p.x + Math.sin(t * .8 + p.ph) * 18}px, ${y}px) scale(${p.s})`;
+    p.d.style.opacity = (alpha * tw).toFixed(3);
+  }
+}
+const eqBars = [];
+for (let i = 0; i < 7; i++) { const b = document.createElement('i'); $('eq').appendChild(b); eqBars.push(b); }
+
+function titleHTML(s) {
+  if (!/\bUR\b/.test(s)) return s;
+  return s.split(' · ').map((r) => `<span class="rar r-${r}">${r}</span>`).join('<span class="dot">·</span>');
+}
+let lastCap = null;
+function caption(t) {
+  const c = CFG.captions.find((c) => t >= c.t0 && t < c.t1);
+  const cap = $('cap');
+  if (!c) { cap.style.opacity = 0; return; }
+  cap.style.opacity = 1;
+  if (c !== lastCap) {
+    $('k').textContent = c.kicker; $('ti').innerHTML = titleHTML(c.title); $('su').textContent = c.sub;
+    $('eq').style.display = c.eq ? 'flex' : 'none';
+    lastCap = c;
+  }
+  const u = t - c.t0, v = c.t1 - t;
+  const out = c.t1 >= CFG.outroStart - 0.01 ? 1 : clamp(v / 0.18);
+  [['k', 0], ['ti', .07], ['su', .14]].forEach(([id, d]) => {
+    const e = eo((u - d) / .42);
+    const el = id === 'k' ? $('k').parentElement : $(id);
+    el.style.opacity = (e * out).toFixed(3);
+    el.style.transform = `translateY(${(1 - e) * 26 - (1 - out) * 12}px)`;
+  });
+  if (c.eq) eqBars.forEach((b, i) => { b.style.height = (8 + 22 * Math.abs(Math.sin(t * (5 + i * 1.3) + i))) + 'px'; });
+}
+
+function punch(t) {
+  let s = 1;
+  for (const p of CFG.punches) {
+    const x = t - p;
+    if (x < 0 || x > 1) continue;
+    s += 0.035 * (x < .06 ? x / .06 : Math.exp(-(x - .06) / .16));
+  }
+  return s;
+}
+
+window.renderAt = async (t, a, b, mix) => {
+  // screen layers
+  const ia = $('ia'), ib = $('ib');
+  const loads = [];
+  if (a && ia.dataset.src !== a) { ia.src = a; ia.dataset.src = a; loads.push(ia.decode().catch(() => {})); }
+  if (b && ib.dataset.src !== b) { ib.src = b; ib.dataset.src = b; loads.push(ib.decode().catch(() => {})); }
+  ib.style.opacity = b ? mix : 0;
+  await Promise.all(loads);
+
+  // background drift
+  $('b1').style.transform = `translate(${Math.sin(t * .21) * 60}px, ${Math.cos(t * .17) * 40}px)`;
+  $('b2').style.transform = `translate(${Math.cos(t * .19) * 70}px, ${Math.sin(t * .23) * 50}px)`;
+  $('b3').style.transform = `translate(${Math.sin(t * .15 + 1) * 50}px, ${Math.cos(t * .2) * 40}px)`;
+
+  // phone entrance + punches
+  const pe = eback(prog(t, 3.45, .75));
+  $('phone').style.transform = `translateY(${(1 - pe) * 220}px) scale(${(0.94 + 0.06 * pe) * punch(t)})`;
+  $('phone').style.opacity = clamp(prog(t, 3.45, .3));
+  caption(t);
+
+  // flashes
+  let fl = 0;
+  for (const f of CFG.flashes) { const x = t - f; if (x >= 0 && x < .7) fl = Math.max(fl, .5 * Math.exp(-x / .12)); }
+  $('flash').style.opacity = fl.toFixed(3);
+
+  // intro 0-4
+  const io = t < 3.5 ? 1 : 1 - prog(t, 3.5, .5);
+  $('intro').style.opacity = io; $('intro').style.display = io > 0 ? 'block' : 'none';
+  if (io > 0) {
+    ilogo.forEach((s, i) => {
+      const e = eo(prog(t, .2 + i * .06, .55));
+      s.style.opacity = e; s.style.transform = `translateY(${(1 - e) * 50}px)`;
+    });
+    $('iline').style.width = 560 * eo(prog(t, .95, .6)) + 'px'; $('iline').style.marginLeft = -280 * eo(prog(t, .95, .6)) + 'px';
+    const tg = eo(prog(t, 1.35, .6)); $('itag').style.opacity = tg; $('itag').style.transform = `translateY(${(1 - tg) * 24}px)`;
+    const ch = eo(prog(t, 1.9, .5)); $('ichip').style.opacity = ch; $('ichip').style.transform = `translateX(-50%) translateY(${(1 - ch) * -16}px)`;
+    $('iglow').style.transform = `scale(${.7 + .3 * eo(prog(t, 0, 1.2)) + .03 * Math.sin(t * 2)})`;
+    drawSparks(isp, t, eo(prog(t, .1, .8)));
+  }
+
+  // outro
+  const os = CFG.outroStart;
+  const oo = prog(t, os, .5);
+  $('outro').style.opacity = oo; $('outro').style.display = oo > 0 ? 'block' : 'none';
+  if (oo > 0) {
+    const a1 = eo(prog(t, os + .35, .5)), a2 = eo(prog(t, os + .75, .55));
+    $('o1').style.opacity = a1; $('o1').style.transform = `translateY(${(1 - a1) * 30}px)`;
+    $('o2').style.opacity = a2; $('o2').style.transform = `translateY(${(1 - a2) * 30}px)`;
+    const ln = eo(prog(t, os + 1.6, .6));
+    $('oline').style.width = 520 * ln + 'px'; $('oline').style.marginLeft = -260 * ln + 'px';
+    ologo.forEach((s, i) => {
+      const e = eo(prog(t, os + 1.9 + i * .05, .5));
+      s.style.opacity = e; s.style.transform = `translateY(${(1 - e) * 36}px)`;
+    });
+    const tg = eo(prog(t, os + 2.6, .6)); $('otag').style.opacity = tg;
+    $('oglow').style.transform = `scale(${.8 + .2 * eo(prog(t, os, 1.5)) + .03 * Math.sin(t * 2)})`;
+    drawSparks(osp, t, eo(prog(t, os + .2, .8)));
+  }
+  $('black').style.opacity = prog(t, CFG.end - .9, .8);
+};
+</script>
+</body>
+</html>

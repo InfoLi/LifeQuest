@@ -1,0 +1,11 @@
+.env
+data/
+lifequest-backups/
+**/__pycache__/
+*.pyc
+node_modules/
+frontend/dist/
+.venv/
+刀剑神域/
+.tmp*
+release/
